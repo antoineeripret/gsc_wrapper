@@ -1142,13 +1142,11 @@ class Report:
             .assign(
                 #get the max number of clicks per page 
                 metric_max = lambda df_: df_.groupby(type)[metric].transform('max'), 
-                #get the date of the max period 
-                period_max = lambda df_:(
+                #get the period of the max for each page (the first one if the max is reached several times) 
+                period_max = lambda df_: df_[type].map(
                     df_
-                    .groupby([type,'date_period'], as_index=False)
-                    .agg({metric:'sum'})
-                    .sort_values(metric, ascending=False)['date_period']
-                    .iloc[0]
+                    .loc[df_.groupby(type)[metric].idxmax()]
+                    .set_index(type)['date_period']
                 )
             )
             #remove pages with less than X clicks based on the threshold
