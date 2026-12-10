@@ -18,6 +18,10 @@ FILTER_LIST_DIMENSIONS = ['country','device']
 DATA_STATES = ['all','final', 'hourly_all']
 #only value accepted in dimensionFilterGroups[].groupType
 GROUP_TYPES = ['and']
+SCOPES = ['overall', 'generativeAi']
+#search types the API accepts with scope='generativeAi' (image, video and news are refused)
+GENERATIVE_AI_SEARCH_TYPES = ['web', 'webMultimodal', 'discover']
+AGGREGATION_TYPES = ['auto', 'byPage', 'byProperty']
 
 #this is not from the API but we'll use it to group data by period
 PERIODS = ['D','W','M','Q','Y','QE','ME']
@@ -239,7 +243,48 @@ class Query:
         """
         if search_type not in SEARCH_TYPES:
             raise ValueError('Search type not valid. Check https://developers.google.com/webmaster-tools/v1/searchanalytics/query?hl=en#type for the accepted values.')
+        if self.raw.get('scope') == 'generativeAi' and search_type not in GENERATIVE_AI_SEARCH_TYPES:
+            raise ValueError(f"Search type '{search_type}' is not supported with scope 'generativeAi'. Accepted search types: {', '.join(GENERATIVE_AI_SEARCH_TYPES)}.")
         self.raw['type'] = search_type
+        return self
+
+    #define the scope (all results or generative AI features only)
+    def scope(self, scope='overall'):
+        """
+        Sets the scope for the query.
+
+        'overall' (the API default) includes every search result, generative AI features included.
+        'generativeAi' restricts the data to generative AI features. The API then returns no position,
+        and only accepts the 'web', 'webMultimodal' and 'discover' search types.
+
+        Args:
+            scope (str, optional): The scope to set. Defaults to 'overall'.
+
+        Returns:
+            Query: The updated Query object.
+        """
+        if scope not in SCOPES:
+            raise ValueError(f"Scope not valid. Accepted values: {', '.join(SCOPES)}.")
+        search_type = self.raw.get('type', 'web')
+        if scope == 'generativeAi' and search_type not in GENERATIVE_AI_SEARCH_TYPES:
+            raise ValueError(f"Scope 'generativeAi' is not supported for search type '{search_type}'. Accepted search types: {', '.join(GENERATIVE_AI_SEARCH_TYPES)}.")
+        self.raw['scope'] = scope
+        return self
+
+    #define how the data is aggregated
+    def aggregation_type(self, aggregation_type='auto'):
+        """
+        Sets the aggregation type for the query.
+
+        Args:
+            aggregation_type (str, optional): 'auto' (the API default), 'byPage' or 'byProperty'. Defaults to 'auto'.
+
+        Returns:
+            Query: The updated Query object.
+        """
+        if aggregation_type not in AGGREGATION_TYPES:
+            raise ValueError('Aggregation type not valid. Check https://developers.google.com/webmaster-tools/v1/searchanalytics/query?hl=en#aggregationType for the accepted values.')
+        self.raw['aggregationType'] = aggregation_type
         return self
 
     #define the data state 

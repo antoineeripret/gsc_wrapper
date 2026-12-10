@@ -209,3 +209,88 @@ def test_explicit_and_group_type(query):
         'filters': [{'dimension': 'page', 'expression': 'blog', 'operator': 'contains'}],
         'filterLists': [{'dimension': 'country', 'expressions': ['fra']}]
     }]
+
+
+# scope
+
+def test_scope_is_absent_by_default(query):
+    """Test that no scope is sent unless asked for."""
+    assert 'scope' not in query.raw
+
+
+@pytest.mark.parametrize('scope', ['overall', 'generativeAi'])
+def test_scope(query, scope):
+    """Test that accepted scopes are written to the request body."""
+    query.scope(scope)
+    assert query.raw['scope'] == scope
+
+
+def test_scope_default_is_overall(query):
+    """Test that scope() without argument sets the API default."""
+    query.scope()
+    assert query.raw['scope'] == 'overall'
+
+
+@pytest.mark.parametrize('scope', ['generative_ai', 'GENERATIVE_AI', 'all', ''])
+def test_scope_rejects_invalid_values(query, scope):
+    """Test that unknown scopes raise a ValueError."""
+    with pytest.raises(ValueError):
+        query.scope(scope)
+    assert 'scope' not in query.raw
+
+
+@pytest.mark.parametrize('search_type', ['web', 'webMultimodal', 'discover'])
+def test_generative_ai_scope_with_supported_search_types(query, search_type):
+    """Test that generativeAi is accepted with web, webMultimodal and discover, in either order."""
+    query.search_type(search_type).scope('generativeAi')
+    assert query.raw['scope'] == 'generativeAi'
+    other = Query(service=None, webproperty='sc-domain:example.com')
+    other.scope('generativeAi').search_type(search_type)
+    assert other.raw['type'] == search_type
+
+
+@pytest.mark.parametrize('search_type', ['image', 'video', 'news', 'googleNews'])
+def test_generative_ai_scope_after_unsupported_search_type(query, search_type):
+    """Test that generativeAi is refused after a search type the API rejects with it."""
+    query.search_type(search_type)
+    with pytest.raises(ValueError):
+        query.scope('generativeAi')
+    assert 'scope' not in query.raw
+
+
+@pytest.mark.parametrize('search_type', ['image', 'video', 'news', 'googleNews'])
+def test_unsupported_search_type_after_generative_ai_scope(query, search_type):
+    """Test that a search type the API rejects with generativeAi is refused after that scope."""
+    query.scope('generativeAi')
+    with pytest.raises(ValueError):
+        query.search_type(search_type)
+    assert 'type' not in query.raw
+
+
+@pytest.mark.parametrize('search_type', ['image', 'video', 'news', 'googleNews'])
+def test_overall_scope_with_any_search_type(query, search_type):
+    """Test that the overall scope does not restrict the search type."""
+    query.search_type(search_type).scope('overall')
+    assert query.raw['type'] == search_type
+
+
+# aggregation_type
+
+@pytest.mark.parametrize('aggregation_type', ['auto', 'byPage', 'byProperty'])
+def test_aggregation_type(query, aggregation_type):
+    """Test that accepted aggregation types are written to the request body."""
+    query.aggregation_type(aggregation_type)
+    assert query.raw['aggregationType'] == aggregation_type
+
+
+def test_aggregation_type_is_absent_by_default(query):
+    """Test that no aggregation type is sent unless asked for."""
+    assert 'aggregationType' not in query.raw
+
+
+@pytest.mark.parametrize('aggregation_type', ['by_page', 'BY_PAGE', 'byNewsShowcasePanel', ''])
+def test_aggregation_type_rejects_invalid_values(query, aggregation_type):
+    """Test that unknown aggregation types raise a ValueError."""
+    with pytest.raises(ValueError):
+        query.aggregation_type(aggregation_type)
+    assert 'aggregationType' not in query.raw
