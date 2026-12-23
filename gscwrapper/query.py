@@ -21,6 +21,8 @@ GROUP_TYPES = ['and']
 SCOPES = ['overall', 'generativeAi']
 #search types the API accepts with scope='generativeAi' (image, video and news are refused)
 GENERATIVE_AI_SEARCH_TYPES = ['web', 'webMultimodal', 'discover']
+#dimensions the API refuses with scope='generativeAi', to group as well as to filter
+GENERATIVE_AI_UNSUPPORTED_DIMENSIONS = ['query', 'searchAppearance', 'brandedClassification']
 AGGREGATION_TYPES = ['auto', 'byPage', 'byProperty']
 
 #this is not from the API but we'll use it to group data by period
@@ -114,6 +116,9 @@ class Query:
         #grouping by brandedClassification can't be combined with a query filter
         if 'brandedClassification' in dimensions and 'query' in self._filtered_dimensions('filters'):
             raise ValueError('brandedClassification cannot be combined with a query filter in the same request. Check https://developers.google.com/webmaster-tools/v1/searchanalytics/query?hl=en#dimensionFilterGroups.filters.dimension for more information.')
+        #some dimensions are not available with the generativeAi scope
+        if self.raw.get('scope') == 'generativeAi':
+            self._check_generative_ai_dimensions(dimensions)
         #we update the raw request body
         self.raw['dimensions'] = dimensions
         return self
@@ -159,6 +164,9 @@ class Query:
         #a single request cannot filter on the same dimension in both filters and filterLists
         if dimension in self._filtered_dimensions('filterLists'):
             raise ValueError(f'{dimension} is already filtered with filter_list. Check https://developers.google.com/webmaster-tools/v1/searchanalytics/query?hl=en#dimensionFilterGroups.filterLists for more information.')
+        #some dimensions are not available with the generativeAi scope
+        if self.raw.get('scope') == 'generativeAi':
+            self._check_generative_ai_dimensions([dimension])
 
         dimension_filter = {
             'dimension': dimension,
@@ -228,6 +236,12 @@ class Query:
             for element in group.get(key, [])
         ]
 
+    #dimensions the API refuses with the generativeAi scope, to group as well as to filter
+    def _check_generative_ai_dimensions(self, dimensions):
+        for dimension in dimensions:
+            if dimension in GENERATIVE_AI_UNSUPPORTED_DIMENSIONS:
+                raise ValueError(f"Scope 'generativeAi' cannot be grouped or filtered by '{dimension}'. Unsupported dimensions: {', '.join(GENERATIVE_AI_UNSUPPORTED_DIMENSIONS)}.")
+
     #define the search type
     def search_type(self, search_type='web'):
         """
@@ -255,7 +269,8 @@ class Query:
 
         'overall' (the API default) includes every search result, generative AI features included.
         'generativeAi' restricts the data to generative AI features. The API then returns no position,
-        and only accepts the 'web', 'webMultimodal' and 'discover' search types.
+        only accepts the 'web', 'webMultimodal' and 'discover' search types, and cannot group or filter
+        by 'query', 'searchAppearance' or 'brandedClassification'.
 
         Args:
             scope (str, optional): The scope to set. Defaults to 'overall'.
@@ -268,6 +283,8 @@ class Query:
         search_type = self.raw.get('type', 'web')
         if scope == 'generativeAi' and search_type not in GENERATIVE_AI_SEARCH_TYPES:
             raise ValueError(f"Scope 'generativeAi' is not supported for search type '{search_type}'. Accepted search types: {', '.join(GENERATIVE_AI_SEARCH_TYPES)}.")
+        if scope == 'generativeAi':
+            self._check_generative_ai_dimensions(self.raw.get('dimensions', []) + self._filtered_dimensions('filters'))
         self.raw['scope'] = scope
         return self
 

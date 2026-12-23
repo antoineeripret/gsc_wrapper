@@ -208,7 +208,7 @@ report = (
 )
 ```
 
-* **scope**: `overall` (default value, used by the API when the parameter is omitted) includes every result, generative AI features included. `generativeAi` restricts the data to generative AI features: the API then returns no `position`, cannot group or filter by `query`, `searchAppearance` or `brandedClassification`, and only accepts the `web`, `webMultimodal` and `discover` search types (`scope()` and `search_type()` raise a `ValueError` otherwise).
+* **scope**: `overall` (default value, used by the API when the parameter is omitted) includes every result, generative AI features included. `generativeAi` restricts the data to generative AI features. The API then cannot group or filter by `query`, `searchAppearance` or `brandedClassification`, and only accepts the `web`, `webMultimodal` and `discover` search types: a dimension, filter or search type it doesn't support raises a `ValueError`, whichever method is called first. The API also returns no `position` with this scope, so the report has no `position` column.
 
 ```python 
 report = (

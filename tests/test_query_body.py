@@ -274,6 +274,57 @@ def test_overall_scope_with_any_search_type(query, search_type):
     assert query.raw['type'] == search_type
 
 
+@pytest.mark.parametrize('dimension, expression', [
+    ('query', 'shoes'), ('searchAppearance', 'VIDEO'), ('brandedClassification', 'BRANDED')
+])
+def test_generative_ai_scope_rejects_unsupported_dimensions(dimension, expression):
+    """Test that generativeAi can't be grouped or filtered by these dimensions, in either order."""
+    def new_query():
+        return Query(service=None, webproperty='sc-domain:example.com')
+
+    grouped = new_query().dimensions(['date', dimension])
+    with pytest.raises(ValueError, match=dimension):
+        grouped.scope('generativeAi')
+    assert 'scope' not in grouped.raw
+
+    filtered = new_query().filter(dimension, expression)
+    with pytest.raises(ValueError, match=dimension):
+        filtered.scope('generativeAi')
+    assert 'scope' not in filtered.raw
+
+    scoped = new_query().scope('generativeAi')
+    with pytest.raises(ValueError, match=dimension):
+        scoped.dimensions(['date', dimension])
+    with pytest.raises(ValueError, match=dimension):
+        scoped.filter(dimension, expression)
+    assert 'dimensions' not in scoped.raw
+    assert 'dimensionFilterGroups' not in scoped.raw
+
+
+def test_generative_ai_scope_with_supported_dimensions():
+    """Test that the other dimensions and filters are accepted with generativeAi, in either order."""
+    dimensions = ['date', 'hour', 'page', 'country', 'device']
+    before = Query(service=None, webproperty='sc-domain:example.com')
+    before.scope('generativeAi').dimensions(dimensions).filter('page', 'blog', 'contains').filter_list('country', ['fra'])
+    after = Query(service=None, webproperty='sc-domain:example.com')
+    after.dimensions(dimensions).filter('page', 'blog', 'contains').filter_list('country', ['fra']).scope('generativeAi')
+    assert before.raw == after.raw
+    assert before.raw['scope'] == 'generativeAi'
+    assert before.raw['dimensions'] == dimensions
+
+
+@pytest.mark.parametrize('dimension, expression', [
+    ('query', 'shoes'), ('searchAppearance', 'VIDEO'), ('brandedClassification', 'BRANDED')
+])
+def test_overall_scope_with_any_dimension(query, dimension, expression):
+    """Test that the overall scope does not restrict the dimensions."""
+    query.scope('overall').dimensions(['date', dimension])
+    other = Query(service=None, webproperty='sc-domain:example.com')
+    other.filter(dimension, expression).scope('overall')
+    assert query.raw['dimensions'] == ['date', dimension]
+    assert other.raw['scope'] == 'overall'
+
+
 # aggregation_type
 
 @pytest.mark.parametrize('aggregation_type', ['auto', 'byPage', 'byProperty'])
