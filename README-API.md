@@ -208,6 +208,21 @@ report = (
 )
 ```
 
+* **scope**: `overall` (default value, used by the API when the parameter is omitted) includes every result, generative AI features included. `generativeAi` restricts the data to generative AI features. The API then cannot group or filter by `query`, `searchAppearance` or `brandedClassification`, and only accepts the `web`, `webMultimodal` and `discover` search types: a dimension, filter or search type it doesn't support raises a `ValueError`, whichever method is called first. The API also returns no `position` with this scope, so the report has no `position` column.
+
+```python 
+report = (
+    webproperty
+    .query
+    .range(start="2026-06-01", stop="2026-06-30")
+    .dimensions(["date"])
+    .scope("generativeAi")
+    .get()
+)
+```
+
+* **aggregation_type**: how data is aggregated, `auto` (default value), `byPage` or `byProperty`. [See the API documentation](https://developers.google.com/webmaster-tools/v1/searchanalytics/query?hl=en#aggregationType).
+
 * **limit**: by default, the library will fetch the API and try to retrieve all the data available. You can decide to retrieve a specific number of results using this method. 
 
 ```python 
